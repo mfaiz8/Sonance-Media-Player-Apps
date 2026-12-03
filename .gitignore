@@ -1,0 +1,15 @@
+node_modules/
+build/
+dist/
+dev-dist/
+coverage/
+.DS_Store
+*.log
+*.pem
+*.key
+.env*
+!.env.example
+.firebase/
+firebase-debug*.log
+firebase-applet-config.json
+!firebase-applet-config.example.json

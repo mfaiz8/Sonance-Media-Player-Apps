@@ -1,0 +1,214 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStringList(list, maxLen) {
+      return list is list
+        && list.size() <= maxLen
+        && (list.size() == 0 || (list[0] is string && list[0].size() >= 1 && list[0].size() <= 128));
+    }
+
+    function isValidPlaylist(data, userId, playlistId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'description', 'folder',
+          'accentColor', 'sortOrder', 'trackOrderMode', 'pinned',
+          'trackIds', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'description', 'folder',
+          'accentColor', 'sortOrder', 'trackOrderMode', 'pinned',
+          'trackIds', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && data.id == playlistId
+        && isValidId(data.id)
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.description is string
+        && data.description.size() <= 240
+        && data.folder is string
+        && data.folder.size() <= 48
+        && data.accentColor is string
+        && data.accentColor.size() >= 4
+        && data.accentColor.size() <= 24
+        && (data.sortOrder is int || data.sortOrder is float)
+        && data.sortOrder >= 0
+        && data.sortOrder <= 100000
+        && data.trackOrderMode in ['custom', 'title', 'artist', 'duration', 'recent']
+        && data.pinned is bool
+        && isValidStringList(data.trackIds, 200)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEqBands(bands) {
+      return bands is list
+        && bands.size() == 5
+        && (bands[0] is int || bands[0] is float)
+        && bands[0] >= -12 && bands[0] <= 12;
+    }
+
+    function isValidSyncState(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'currentTrackId', 'positionSec', 'queueTrackIds',
+          'likedTrackIds', 'theme', 'audioQuality', 'eqPreset',
+          'hapticsEnabled', 'offlineMode', 'deviceName', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'currentTrackId', 'positionSec', 'queueTrackIds',
+          'likedTrackIds', 'theme', 'audioQuality', 'eqPreset',
+          'eqEnabled', 'eqBands', 'eqPreamp', 'eqLimiter',
+          'hapticsEnabled', 'offlineMode', 'intelligentShuffle', 'deviceName', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.currentTrackId is string
+        && data.currentTrackId.size() <= 128
+        && (data.positionSec is int || data.positionSec is float)
+        && data.positionSec >= 0
+        && data.positionSec <= 86400
+        && isValidStringList(data.queueTrackIds, 200)
+        && isValidStringList(data.likedTrackIds, 500)
+        && data.theme in ['dark', 'light']
+        && data.audioQuality in ['standard', 'high', 'lossless']
+        && data.eqPreset in ['flat', 'acoustic', 'bass', 'vocal', 'late-night', 'electronic', 'studio', 'custom']
+        && (!('eqEnabled' in data) || data.eqEnabled is bool)
+        && (!('eqBands' in data) || isValidEqBands(data.eqBands))
+        && (!('eqPreamp' in data) || ((data.eqPreamp is int || data.eqPreamp is float) && data.eqPreamp >= -6 && data.eqPreamp <= 6))
+        && (!('eqLimiter' in data) || data.eqLimiter is bool)
+        && data.hapticsEnabled is bool
+        && data.offlineMode is bool
+        && (!('intelligentShuffle' in data) || data.intelligentShuffle is bool)
+        && data.deviceName is string
+        && data.deviceName.size() >= 1
+        && data.deviceName.size() <= 80
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      match /playlists/{playlistId} {
+        allow get: if isValidId(userId) && isValidId(playlistId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(playlistId)
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidPlaylist(incoming(), userId, playlistId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(playlistId)
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidPlaylist(incoming(), userId, playlistId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'folder', 'accentColor', 'pinned', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['trackIds', 'trackOrderMode', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['sortOrder', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(playlistId) && isVerifiedOwner(userId);
+      }
+
+      match /sync/{syncDocId} {
+        allow get: if isValidId(userId) && syncDocId == 'state' && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && syncDocId == 'state'
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidSyncState(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && syncDocId == 'state'
+          && isVerifiedOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidSyncState(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['currentTrackId', 'positionSec', 'queueTrackIds', 'deviceName', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['likedTrackIds', 'deviceName', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'audioQuality', 'eqPreset', 'eqEnabled', 'eqBands', 'eqPreamp', 'eqLimiter', 'hapticsEnabled', 'offlineMode', 'intelligentShuffle', 'deviceName', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['currentTrackId', 'positionSec', 'queueTrackIds', 'likedTrackIds', 'theme', 'audioQuality', 'eqPreset', 'eqEnabled', 'eqBands', 'eqPreamp', 'eqLimiter', 'hapticsEnabled', 'offlineMode', 'intelligentShuffle', 'deviceName', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && syncDocId == 'state' && isVerifiedOwner(userId);
+      }
+    }
+  }
+}

@@ -1,0 +1,219 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile for cross-device music library synchronization.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional avatar URL.",
+          "maxLength": 512
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "Playlist": {
+      "title": "Playlist",
+      "description": "User-owned custom music playlist with organization metadata and ordered track IDs.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "folder": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "accentColor": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 24
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "trackOrderMode": {
+          "type": "string",
+          "enum": ["custom", "title", "artist", "duration", "recent"]
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "trackIds": {
+          "type": "array",
+          "description": "Ordered list of track IDs in this playlist (max 200)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "description",
+        "folder",
+        "accentColor",
+        "sortOrder",
+        "trackOrderMode",
+        "pinned",
+        "trackIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlaybackSyncState": {
+      "title": "PlaybackSyncState",
+      "description": "Cross-device synchronized playback queue, liked tracks, and audio preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "currentTrackId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "positionSec": {
+          "type": "number"
+        },
+        "queueTrackIds": {
+          "type": "array",
+          "description": "Ordered queue track IDs (max 200)."
+        },
+        "likedTrackIds": {
+          "type": "array",
+          "description": "Liked track IDs (max 500)."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["dark", "light"]
+        },
+        "audioQuality": {
+          "type": "string",
+          "enum": ["standard", "high", "lossless"]
+        },
+        "eqPreset": {
+          "type": "string",
+          "enum": ["flat", "acoustic", "bass", "vocal", "late-night", "electronic", "studio", "custom"]
+        },
+        "eqEnabled": {
+          "type": "boolean"
+        },
+        "eqBands": {
+          "type": "array",
+          "description": "5-band graphic equalizer dB gains (-12 to +12)."
+        },
+        "eqPreamp": {
+          "type": "number"
+        },
+        "eqLimiter": {
+          "type": "boolean"
+        },
+        "hapticsEnabled": {
+          "type": "boolean"
+        },
+        "offlineMode": {
+          "type": "boolean"
+        },
+        "intelligentShuffle": {
+          "type": "boolean"
+        },
+        "deviceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "currentTrackId",
+        "positionSec",
+        "queueTrackIds",
+        "likedTrackIds",
+        "theme",
+        "audioQuality",
+        "eqPreset",
+        "hapticsEnabled",
+        "offlineMode",
+        "deviceName",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile document containing verified account identity."
+    },
+    "/users/{userId}/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/Playlist" },
+      "description": "Owner-only custom playlists synced across devices."
+    },
+    "/users/{userId}/sync/{syncDocId}": {
+      "schema": { "$ref": "#/entities/PlaybackSyncState" },
+      "description": "Owner-only cross-device playback state, queue, favorites, and audio preferences."
+    }
+  }
+}

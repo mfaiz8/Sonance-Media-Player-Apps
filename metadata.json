@@ -1,0 +1,6 @@
+{
+  "name": "Sonance",
+  "description": "Offline-first minimalist music and media player with local device scanning, built-in offline audio playback, 5-band equalizer, intelligent shuffle, playlists, sleep timer, lock-screen controls, and optional cloud backup.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
